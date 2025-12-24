@@ -37,9 +37,8 @@ def set_data_config(args):
     elif args.dataset == "OfficeHome":
         args.class_num = 65
         args.domain_num = 4
-    
     elif args.dataset == "Dataset":
-        args.class_num = 5
+        args.class_num = 9
         args.domain_num = 3
 
     return args

@@ -676,11 +676,15 @@ from torchvision import datasets, transforms
 from torch.utils.data import Dataset as PyTorchDataset
 
 class_name_to_index = {
-    "Cardiomegaly": 0,
-    "Effusion": 1,
-    "Infiltration": 2,
-    "Nodule": 3,
-    "Pneumothorax": 4
+    "Atelectasis": 0,
+    "Cardiomegaly": 1,
+    "Edema": 2,
+    "Effusion": 3,
+    "Emphysema": 4,
+    "Infiltration": 5,
+    "Nodule": 6,
+    "Pneumothorax": 7,
+    "No_Finding": 8
 }
 
 class Dataset(PyTorchDataset):
@@ -690,14 +694,17 @@ class Dataset(PyTorchDataset):
         self.transform = transform
         self.target_transform = target_transform
         self.mode = 'vil' # Assuming this is set externally by get_dataset caller
-        self.num_classes = 5
-        self.data_path = os.path.join(self.root, 'train' if self.train else 'test')
+        self.num_classes = 9
+        if self.train:
+            self.data_path = os.path.join(self.root, 'train')
+        else:
+            self.data_path = os.path.join(self.root, 'test')
 
         if not os.path.exists(self.data_path):
             raise RuntimeError(f"{self.data_path} not found. Make sure train/test structure exists.")
 
         # CRITICAL FIX 1: Ensure domains are sorted consistently, which is handled by your list comprehension.
-        self.domains = sorted([d for d in os.listdir(self.data_path) if os.path.isdir(os.path.join(self.data_path, d))])
+        self.domains = ['NIH', 'Brachio', 'Chexpert']
 
         def patched_imagefolder(path, transform=None):
             # Patch ImageFolder so that class_to_idx is always as per your mapping
@@ -724,22 +731,10 @@ class Dataset(PyTorchDataset):
 
             return dataset
 
-        if self.mode in ['cil', 'joint']:
-            # Combine all domains into one dataset (for CIL)
-            # This logic is complex and often done better outside, but kept as is for structure integrity.
-            self.data = patched_imagefolder(os.path.join(self.data_path, self.domains[0]), transform=self.transform)
-            for domain in self.domains[1:]:
-                domain_dataset = patched_imagefolder(os.path.join(self.data_path, domain), transform=self.transform)
-                self.data.samples.extend(domain_dataset.samples)
-                self.data.targets.extend(domain_dataset.targets)
-            
-            # Add an identifier for later logic (if needed)
-            self.data_is_list = False 
-        else:
-            # Keep data domain-wise for VIL/DIL
-            # CRITICAL: self.data is a list of ImageFolder objects (one per domain)
-            self.data = [patched_imagefolder(os.path.join(self.data_path, d), transform=self.transform) for d in self.domains]
-            self.data_is_list = True
+        # Keep data domain-wise for VIL/DIL
+        # CRITICAL: self.data is a list of ImageFolder objects (one per domain)
+        self.data = [patched_imagefolder(os.path.join(self.data_path, d), transform=self.transform) for d in self.domains]
+        self.data_is_list = True
 
     # --- CRITICAL CORRECTION: Removing complex/flawed __getitem__ and __len__ ---
     # These methods are unnecessary because your outer logic in split_single_dataset
